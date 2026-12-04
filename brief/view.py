@@ -1,7 +1,7 @@
 from html import escape
 
 from brief.archive import read_brief, seal_brief
-from brief.evidence import EvidenceRejected
+from brief.evidence import EvidenceRejected, retire_conflict
 
 
 def render_seal_form(lesson=''):
@@ -32,7 +32,7 @@ def submit_seal(archive, review, link, fetch_revision, form):
     if review is None:
         raise EvidenceRejected('课次尚无已生效初发')
     return 200, render_brief(seal_brief(archive, form['lesson'], review, link, fetch_revision,
-                                       (form.get('left'), form.get('right'))))
+                                       (form.get('left'), form.get('right')), guard=retire_conflict))
 
 
 def read_brief_page(archive, number):

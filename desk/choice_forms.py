@@ -48,6 +48,10 @@ def parse_choice_form(form):
 def render_receipt(receipt, title=None):
     label = f'〈{escape(title)}〉' if title else ''
     query = escape(urlencode({'lesson': receipt.lesson, 'number': receipt.number}))
+    if receipt.retired:
+        return (f'<section data-choice="{escape(receipt.number)}" data-ref="{receipt.ref}" data-status="retired">'
+                f'<p>原选题号 {escape(receipt.number)} 已退，原稿修订 {receipt.ref}。</p>'
+                f'<a href="/receipt?{query}">查看已退选题号</a></section>')
     return (f'<section data-choice="{escape(receipt.number)}" data-ref="{receipt.ref}">'
             f'<p>已选定{label}，原稿修订 {receipt.ref}。</p>'
             f'<a href="/receipt?{query}">选题号 {escape(receipt.number)}</a></section>')

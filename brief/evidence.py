@@ -22,6 +22,8 @@ def verify_pair(lesson, review, receipts, fetch_revision):
     if tuple(receipt.seat for receipt in receipts) != ('L', 'R') or any(
             receipt.lesson != lesson for receipt in receipts):
         raise EvidenceRejected('实选课次或席别不符')
+    if any(receipt.retired for receipt in receipts):
+        raise EvidenceRejected('原选题号已经退号，不能签存')
     if not review.allows(receipts[0].ref, receipts[1].ref):
         raise EvidenceRejected('两席实际选题未通过冻结配对校对')
     revisions = tuple(fetch_revision(lesson, receipt.ref) for receipt in receipts)
@@ -37,3 +39,11 @@ def collect_evidence(lesson, review, link, fetch_revision, numbers):
     raw = [link.read_receipt(seat, lesson, number) for seat, number in zip(('L', 'R'), numbers)]
     receipts = tuple(ChoiceReceipt(**receipt) if receipt is not None else None for receipt in raw)
     return verify_pair(lesson, review, receipts, fetch_revision)
+
+
+def retire_conflict(db, evidence):
+    """True when a live retirement lock forbids sealing with this left receipt."""
+    (left,) = evidence.receipts[:1]
+    row = db.execute("SELECT status FROM retires WHERE lesson=? AND choice=?",
+                     (evidence.lesson, left.number)).fetchone()
+    return row is not None and row[0] in ('pending', 'retired')

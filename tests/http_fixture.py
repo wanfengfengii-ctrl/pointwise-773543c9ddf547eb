@@ -180,3 +180,9 @@ class Museum:
 
     def seal(self, left, right, lesson='prisms'):
         return self.staff('/brief', form={'lesson': lesson, 'left': left, 'right': right})
+
+    def retire(self, choice, request, lesson='prisms'):
+        return self.staff('/retire', form={'lesson': lesson, 'choice': choice, 'request': request})
+
+    def retire_status(self, request, lesson='prisms'):
+        return self.staff('/retire/status', query={'lesson': lesson, 'request': request})

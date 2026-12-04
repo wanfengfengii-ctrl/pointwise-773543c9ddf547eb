@@ -54,6 +54,11 @@ class DeskLink:
                                                     'expected': expected, 'cards': cards})
         return self._check_effect(data, order, step)
 
+    def retire_choice(self, seat, lesson, order, step, expected, cards, number):
+        data = self._request(seat, 'retire', payload={'lesson': lesson, 'order': order, 'step': step,
+                                                      'expected': expected, 'cards': cards, 'number': number})
+        return self._check_effect(data, order, step)
+
     def read_state(self, seat, lesson):
         data = self._request(seat, 'state', {'lesson': lesson})
         return DeskObservation(lesson, seat, data['revision'], tuple(data['options']), data['choice'])

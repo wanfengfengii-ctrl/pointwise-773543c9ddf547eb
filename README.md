@@ -43,12 +43,14 @@ python3 -B -m editor.server editor --db editor.sqlite3 --port 8120 --key prism-l
 | 馆务 | `GET /issue`、`POST /issue` | `lesson`、`review`，提交时再带 `left`、`right`，值为各席逗号分隔的题号。返回发题号。席端失答时以同课次、同校对和原菜单重投。 |
 | 馆务 | `GET /change`、`POST /change` | 提交 `lesson`、`left`、`right`，题号与初发格式相同。已有改版号可随同一目标提交 `number`。变更原号的目标会被拒绝。 |
 | 馆务 | `GET /change/status`、`POST /change/resume` | `lesson`、`number`。查单可核回已实际生效的步骤。续办用原单目标继续发布。待核与办理中为 202，冲突为 409，两席实际都到目标才返回已生效。 |
+| 馆务 | `GET /retire`、`POST /retire` | `lesson`、`choice`、`request`。甲席原选题号与馆员请求号；凭相同字段办理、续办或复领。办成时返回甲席新菜单开放的题。 |
+| 馆务 | `GET /retire/status` | `lesson`、`request`。按原请求号查回办理状态、挡办原因及重开的题。 |
 | 席端 | `GET /menu`、`POST /choose` | 读取 `lesson`，用原页的 `lesson`、`form` 和按钮 `ref` 选定一次。同原题重投返回原回执，别题或已撤首次提交返回 409。 |
 | 席端 | `GET /receipt` | `lesson`、`number`。读取本席固定首选结果。 |
 | 带班 | `GET /brief`、`POST /brief` | 提交 `lesson`、`left`、`right`，后两字段为席端原选题号。缺实选或题对不符返回 409。 |
 | 带班 | `GET /brief/read` | `number`。读取原封存件。 |
 
-未知单号和不存在的课次或预览返回 404，格式或引用错误返回 400。校对结果为空时仍可预览和冻结，初发须能形成合法的非空交叉积。改版步骤身份包括课次、席别、原改版号和步骤号。请求已发时仍需核回实际生效。席端以原步骤查回当次结果，并另行提供当前菜单和实选。
+未知单号和不存在的课次或预览返回 404，格式或引用错误返回 400。校对结果为空时仍可预览和冻结，初发须能形成合法的非空交叉积。改版步骤身份包括课次、席别、原改版号和步骤号。请求已发时仍需核回实际生效。席端以原步骤查回当次结果，并另行提供当前菜单和实选。甲席退号规则见 `RETIRE.md`：每课最多成功一次，退号与用原号签存至多一方胜出。
 
 录入形状见 `samples/lessons.json` 中的单个对象。`topics` 和 `required` 为具名主题列表。`drafts` 可只放本次新增或修改的题稿，每件用 `seat`、`topic`、`title`、`topics`、`cues` 定义，`seat` 为 `L` 或 `R`。大纲与 `exclusions` 用本次提交的完整值。互斥条目允许反向填写，两席题号相同时用 `L:题号` 或 `R:题号` 消除歧义。校对按甲题号、乙题号排序，主题与题对是精确集合运算，无随机种子、单位或舍入。
 

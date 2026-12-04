@@ -15,11 +15,11 @@ def submit_choice(store, lesson, form_number, ref):
         if form is None or ref not in form.grants:
             raise ChoiceRejected('此题不在本课本席的原页上')
         current = store.read_in(db, lesson)
+        grants = {card['ref']: card['grant'] for card in current.cards}
+        if grants.get(ref) != form.grants[ref]:
+            raise ChoiceRejected('此题已从这张原页撤下，请刷新菜单')
         if current.choice:
             if current.choice.ref == ref:
                 return current.choice
             raise ChoiceRejected('本席已经选定另一题')
-        grants = {card['ref']: card['grant'] for card in current.cards}
-        if grants.get(ref) != form.grants[ref]:
-            raise ChoiceRejected('此题已从这张原页撤下，请刷新菜单')
         return insert_choice(db, lesson, store.seat, ref)

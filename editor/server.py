@@ -20,15 +20,18 @@ from catalog.topics import identifier
 from desk.choice_forms import ChoiceFormStore, parse_choice_form, render_menu, render_receipt
 from desk.choices import ChoiceRejected, submit_choice
 from desk.effect_receipts import find_effect
-from desk.menus import DeskMenuStore, apply_menu, read_desk_state
+from desk.menus import DeskMenuStore, apply_menu, read_desk_state, retire_choice
 from desk.receipts import read_receipt
 from editor.catalog_forms import confirm_review_form, render_preview, render_review_form, submit_review_form
 from editor.change_forms import render_change_form, submit_change_form, submit_resume_form
 from editor.publish_forms import render_issue_form, submit_issue_form
+from editor.retire_forms import render_retire_form, submit_retire, submit_retire_status
 from editor.status_page import read_status_page
 from publication.change import ChangeStore
+from publication.conflicts import BusinessConflict
 from publication.desk_link import DeskLink, DeskUnavailable
 from publication.issue import IssueStore, find_issue
+from publication.retire import RetireStore
 
 
 DEFAULT_SAMPLE = Path(__file__).resolve().parents[1] / 'samples' / 'lessons.json'
@@ -46,6 +49,7 @@ def initialize_local_state(path, seat=None, sample=None):
     IssueStore(path).initialize()
     ChangeStore(path).initialize()
     BriefArchive(path).initialize()
+    RetireStore(path).initialize()
     if sample is not None:
         for data in json.loads(Path(sample).read_text(encoding='utf-8')):
             seed_lesson(lessons, data)
@@ -112,6 +116,8 @@ def _build(address, dispatch, navigation, key=None):
                 code, body = result
             except (ChoiceRejected, EvidenceRejected) as error:
                 code, body = 409, str(error)
+            except BusinessConflict as error:
+                code, body = 409, str(error)
             except (KeyError, ValueError, OverflowError) as error:
                 code, body = 400, str(error)
             except LookupError as error:
@@ -125,7 +131,7 @@ def _build(address, dispatch, navigation, key=None):
                     body = f'<p>{escape(body)}</p>'
                 elif not internal:
                     # Route renderers return fragments. Exception messages are escaped above routes.
-                    if not body.startswith(('<p>无此', '<section data-order=')):
+                    if not body.startswith(('<p>无此', '<section data-order=', '<section data-retire=')):
                         body = f'<p>{escape(body)}</p>'
             self._send(code, body, internal)
 
@@ -149,8 +155,10 @@ def build_editor_server(path, left, right, key, address=('127.0.0.1', 0)):
     initialize_local_state(path)
     lessons, issues, changes = LessonStore(path), IssueStore(path), ChangeStore(path)
     archive = BriefArchive(path)
+    retires = RetireStore(path)
     link = DeskLink(left, right, key)
-    navigation = '<a href="/review">录入校对</a><a href="/change">改版查单</a><a href="/brief">合讲单</a>'
+    navigation = ('<a href="/review">录入校对</a><a href="/change">改版查单</a>'
+                  '<a href="/retire">甲席退号</a><a href="/brief">合讲单</a>')
 
     def issue_review(lesson, review_number):
         review = lessons.review(lesson, review_number)
@@ -195,6 +203,12 @@ def build_editor_server(path, left, right, key, address=('127.0.0.1', 0)):
             issue = find_issue(issues, lesson)
             review = issue_review(lesson, issue.review) if issue and issue.effective else None
             return submit_seal(archive, review, link, lessons.revision, params)
+        if action in (('GET', '/retire'), ('POST', '/retire')):
+            if method == 'GET':
+                return 200, render_retire_form(lesson)
+            return submit_retire(retires, issues, lessons, link, params)
+        if action == ('GET', '/retire/status'):
+            return submit_retire_status(retires, issues, lessons, link, params)
         if action == ('GET', '/brief/read'):
             return read_brief_page(archive, _number(params, 'number'))
         raise LookupError('无此馆务页面')
@@ -243,6 +257,14 @@ def build_desk_server(path, seat, key, address=('127.0.0.1', 0), timing=None):
                 timing.before(params)
             effect = apply_menu(store, lesson, identifier(params['order']), params['step'],
                                 params['expected'], params['cards'])
+            if timing is not None and timing.after(params, effect):
+                return None
+            return 200, asdict(effect)
+        if action == ('POST', '/internal/retire'):
+            if timing is not None:
+                timing.before(params)
+            effect = retire_choice(store, lesson, identifier(params['order']), params['step'],
+                                   params['expected'], params['cards'], params['number'])
             if timing is not None and timing.after(params, effect):
                 return None
             return 200, asdict(effect)

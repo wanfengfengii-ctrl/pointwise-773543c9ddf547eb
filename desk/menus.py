@@ -73,6 +73,54 @@ def _validate_cards(cards):
     return sorted(normalized, key=lambda card: card['ref'])
 
 
+def _receipt_serial(seat, number):
+    prefix = seat + '-'
+    if not isinstance(number, str) or not number.startswith(prefix):
+        raise ValueError('原选题号无效')
+    serial = number[len(prefix):]
+    if not serial.isascii() or not serial.isdigit() or len(serial) > 19 or not 0 < int(serial) <= 2**63 - 1:
+        raise ValueError('原选题号无效')
+    return int(serial)
+
+
+def retire_choice(store, lesson, order, step, expected, cards, number):
+    """Replace the current menu with a freshly granted one and mark the old
+    choice retired, in a single transaction. The fresh grants invalidate every
+    earlier page; the retired receipt stays readable under its original number."""
+    if type(step) is not int or step < 1 or type(expected) is not int or expected < 0:
+        raise ValueError('退号步骤或所据版本无效')
+    serial = _receipt_serial(store.seat, number)
+    cards = _validate_cards(cards)
+    requested = tuple(card['ref'] for card in cards)
+    request = json.dumps({'expected': expected, 'cards': cards, 'number': number},
+                         sort_keys=True, ensure_ascii=False)
+    with closing(store.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        existing = find_effect(db, lesson, store.seat, order, step, request)
+        if existing is not None:
+            return existing
+        current = store.read_in(db, lesson)
+        revision, options = current.revision, current.options
+        reason = ''
+        if revision != expected:
+            reason = '本席实际菜单已变化'
+        elif current.choice is None:
+            reason = '本席没有可退的原选题'
+        elif current.choice.number != number:
+            reason = '原选题号已非本席现行实选'
+        if not reason:
+            revision += 1
+            updated = [dict(card, grant=revision) for card in cards]
+            db.execute('''INSERT INTO active_menus VALUES (?,?,?) ON CONFLICT(lesson)
+                DO UPDATE SET revision=excluded.revision,cards=excluded.cards''',
+                       (lesson, revision, json.dumps(updated, ensure_ascii=False)))
+            db.execute('UPDATE choices SET retired=1 WHERE lesson=? AND seat=? AND serial=? AND retired=0',
+                       (lesson, store.seat, serial))
+            options = requested
+        return record_effect(db, MenuEffect(lesson, store.seat, order, step, expected, requested,
+                                            not reason, revision, options, reason), request)
+
+
 def apply_menu(store, lesson, order, step, expected, cards):
     if type(step) is not int or step < 1 or type(expected) is not int or expected < 0:
         raise ValueError('菜单步骤或所据版本无效')

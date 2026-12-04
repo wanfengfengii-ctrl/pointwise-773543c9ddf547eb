@@ -3,6 +3,7 @@ import sqlite3
 from contextlib import closing
 from dataclasses import asdict, dataclass, replace
 
+from publication.conflicts import BusinessConflict
 from publication.desk_link import DeskUnavailable
 from publication.eligibility import SEATS, target_conflicts_with_choice
 from publication.reconcile import read_confirmed_seats, reconcile_step, targets_are_effective
@@ -68,6 +69,8 @@ class ChangeStore:
     def register(self, issue, targets):
         with closing(self._connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
+            if self._retire_pending(db, issue.lesson):
+                raise BusinessConflict('本课退号待核，暂不能办理改版')
             order = self._decode(db.execute("SELECT * FROM changes WHERE lesson=? AND status IN ('pending','working')",
                                             (issue.lesson,)).fetchone())
             if order:
@@ -78,6 +81,15 @@ class ChangeStore:
             cursor = db.execute('INSERT INTO changes(lesson,status,version,payload) VALUES (?,?,?,?)',
                                 (order.lesson, order.status, order.version, self._payload(order)))
             return replace(order, number=cursor.lastrowid)
+
+    @staticmethod
+    def _retire_pending(db, lesson):
+        try:
+            row = db.execute("SELECT 1 FROM retires WHERE lesson=? AND status='pending'",
+                             (lesson,)).fetchone()
+        except sqlite3.OperationalError:
+            return False
+        return row is not None
 
     def save(self, order, **updates):
         updated = replace(order, version=order.version + 1, **updates)
