@@ -1,0 +1,31 @@
+[
+  {
+    "lesson": "prisms",
+    "title": "三棱镜里的彩虹",
+    "topics": ["原理", "观察", "延伸"],
+    "required": ["原理", "观察"],
+    "drafts": [
+      {"seat": "L", "topic": "A", "title": "白光的组成", "topics": ["原理"], "cues": ["展示白光入口", "说明折射率差异"]},
+      {"seat": "L", "topic": "B", "title": "水滴中的折射", "topics": ["原理"], "cues": ["出示水滴图", "沿图指出折射路径"]},
+      {"seat": "L", "topic": "C", "title": "玻璃棱镜的截面", "topics": ["原理"], "cues": ["指出三角截面", "标记入射与出射面"]},
+      {"seat": "L", "topic": "D", "title": "艺术馆里的光", "topics": ["延伸"], "cues": ["展示彩色窗格"]},
+      {"seat": "R", "topic": "X", "title": "观察纸屏上的光带", "topics": ["观察"], "cues": ["先看光带边缘", "再比较光带中央"]},
+      {"seat": "R", "topic": "Y", "title": "记录投影位置", "topics": ["观察"], "cues": ["记录屏幕左缘和右缘"]},
+      {"seat": "R", "topic": "Z", "title": "转动棱镜观察色序", "topics": ["观察"], "cues": ["在基准线处观察色序"]}
+    ],
+    "exclusions": [["Z", "B"], ["C", "Y"]]
+  },
+  {
+    "lesson": "separate",
+    "title": "两套不可混用的观察说明",
+    "topics": ["原理", "观察"],
+    "required": ["原理", "观察"],
+    "drafts": [
+      {"seat": "L", "topic": "A", "title": "第一套原理", "topics": ["原理"], "cues": ["提供第一块展板"]},
+      {"seat": "L", "topic": "C", "title": "第二套原理", "topics": ["原理"], "cues": ["提供第二块展板"]},
+      {"seat": "R", "topic": "X", "title": "第一套观察", "topics": ["观察"], "cues": ["使用第一块展板"]},
+      {"seat": "R", "topic": "Z", "title": "第二套观察", "topics": ["观察"], "cues": ["使用第二块展板"]}
+    ],
+    "exclusions": [["A", "Z"], ["X", "C"]]
+  }
+]
